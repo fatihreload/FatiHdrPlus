@@ -18,17 +18,31 @@ private const val FRAGMENT = """
 precision mediump float;
 uniform sampler2D uTex;
 uniform vec2 uStep;
-uniform float uAmount;
+uniform float uAmount, uDenoise, uTemp, uTint, uGamma, uShadow, uHigh, uVib;
 varying vec2 vUv;
 void main() {
   vec4 c = texture2D(uTex, vUv);
-  vec3 n = texture2D(uTex, vUv + vec2(uStep.x, 0.0)).rgb + texture2D(uTex, vUv - vec2(uStep.x, 0.0)).rgb
-         + texture2D(uTex, vUv + vec2(0.0, uStep.y)).rgb + texture2D(uTex, vUv - vec2(0.0, uStep.y)).rgb;
-  gl_FragColor = vec4(clamp(c.rgb + (c.rgb * 4.0 - n) * uAmount, 0.0, 1.0), c.a);
+  vec3 n = vec3(0.0); vec3 sum = c.rgb; float total = 1.0;
+  for (int i = 0; i < 4; i++) {
+    vec2 o = i == 0 ? vec2(1.0, 0.0) : i == 1 ? vec2(-1.0, 0.0) : i == 2 ? vec2(0.0, 1.0) : vec2(0.0, -1.0);
+    vec3 p = texture2D(uTex, vUv + o * uStep).rgb;
+    float w = max(0.0, 1.0 - distance(p, c.rgb) * 6.0);
+    n += p; sum += p * w; total += w;
+  }
+  vec3 rgb = mix(c.rgb, sum / total, uDenoise) + (c.rgb * 4.0 - n) * uAmount;
+  rgb *= vec3(1.0 + 0.2 * uTemp, 1.0, 1.0 - 0.2 * uTemp);
+  rgb *= vec3(1.0 + 0.1 * uTint, 1.0 - 0.15 * uTint, 1.0 + 0.1 * uTint);
+  float l = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
+  rgb += 0.25 * uShadow * (1.0 - smoothstep(0.0, 0.5, l)) + 0.25 * uHigh * smoothstep(0.5, 1.0, l);
+  rgb = pow(clamp(rgb, 0.0, 1.0), vec3(exp2(-uGamma)));
+  float sat = max(rgb.r, max(rgb.g, rgb.b)) - min(rgb.r, min(rgb.g, rgb.b));
+  l = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
+  rgb = mix(vec3(l), rgb, 1.0 + uVib * (1.0 - sat));
+  gl_FragColor = vec4(clamp(rgb, 0.0, 1.0), c.a);
 }
 """
 
-class Sharpen(private val amount: Float) : GlEffect {
+class Enhance(private val s: Settings) : GlEffect {
   override fun toGlShaderProgram(context: Context, useHdr: Boolean): GlShaderProgram =
     object : BaseGlShaderProgram(useHdr, 1) {
       private val program = GlProgram(VERTEX, FRAGMENT).apply {
@@ -44,7 +58,9 @@ class Sharpen(private val amount: Float) : GlEffect {
           program.use()
           program.setSamplerTexIdUniform("uTex", inputTexId, 0)
           program.setFloatsUniform("uStep", step)
-          program.setFloatUniform("uAmount", amount)
+          for ((name, value) in listOf("uAmount" to s.sharpen, "uDenoise" to s.denoise, "uTemp" to s.temp,
+              "uTint" to s.tint, "uGamma" to s.gamma, "uShadow" to s.shadow, "uHigh" to s.highlight, "uVib" to s.vibrance))
+            program.setFloatUniform(name, value)
           program.bindAttributesAndUniforms()
           GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
         } catch (e: GlUtil.GlException) { throw VideoFrameProcessingException(e, presentationTimeUs) }

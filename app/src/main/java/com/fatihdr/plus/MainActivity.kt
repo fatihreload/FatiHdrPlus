@@ -132,6 +132,16 @@ class MainActivity : ComponentActivity() {
         Adjust("Kontras", s.contrast, 0.5f, true) { change(s.copy(contrast = it)) }
         Adjust("Saturasi", s.saturation, 40f, true) { change(s.copy(saturation = it)) }
         Adjust("Ketajaman", s.sharpen, 0.6f, false) { change(s.copy(sharpen = it)) }
+        }
+        Glass {
+        Text("Color Studio")
+        Adjust("Kurangi noise", s.denoise, 1f, false) { change(s.copy(denoise = it)) }
+        Adjust("Shadow", s.shadow, 1f, true) { change(s.copy(shadow = it)) }
+        Adjust("Highlight", s.highlight, 1f, true) { change(s.copy(highlight = it)) }
+        Adjust("Gamma", s.gamma, 1f, true) { change(s.copy(gamma = it)) }
+        Adjust("Vibrance", s.vibrance, 1f, true) { change(s.copy(vibrance = it)) }
+        Adjust("Suhu warna", s.temp, 1f, true) { change(s.copy(temp = it)) }
+        Adjust("Tint", s.tint, 1f, true) { change(s.copy(tint = it)) }
         TextButton({ change(Settings()) }) { Text("Reset semua") }
         }
         Glass {
