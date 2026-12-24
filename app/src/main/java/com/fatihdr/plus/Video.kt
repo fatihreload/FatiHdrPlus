@@ -38,10 +38,10 @@ fun readInfo(c: Context, uri: Uri): Info {
 data class Settings(val brightness: Float = 0f, val contrast: Float = 0f, val saturation: Float = 0f,
   val short: Int = 0, val hevc: Boolean = false, val mbps: Int = 12, val sharpen: Float = 0f, val vertical: Boolean = false,
   val denoise: Float = 0f, val temp: Float = 0f, val tint: Float = 0f, val gamma: Float = 0f,
-  val shadow: Float = 0f, val highlight: Float = 0f, val vibrance: Float = 0f)
+  val shadow: Float = 0f, val highlight: Float = 0f, val vibrance: Float = 0f, val split: Float = 0f)
 
 @OptIn(UnstableApi::class)
-fun effects(info: Info, s: Settings): List<Effect> {
+fun effects(info: Info, s: Settings, live: (() -> Settings)? = null): List<Effect> {
   val fx = mutableListOf<Effect>()
   var w = info.w; var h = info.h
   if (s.vertical) {
@@ -49,10 +49,8 @@ fun effects(info: Info, s: Settings): List<Effect> {
     if (w * 16 > h * 9) w = h * 9 / 16 else h = w * 16 / 9
   }
   if (s.short in 1 until minOf(w, h)) fx += Presentation.createForHeight(s.short * h / minOf(w, h) / 2 * 2)
-  if (s.brightness != 0f) fx += Brightness(s.brightness)
-  if (s.contrast != 0f) fx += Contrast(s.contrast)
-  if (s.saturation != 0f) fx += HslAdjustment.Builder().adjustSaturation(s.saturation).build()
-  if (listOf(s.sharpen, s.denoise, s.temp, s.tint, s.gamma, s.shadow, s.highlight, s.vibrance).any { it != 0f }) fx += Enhance(s)
+  val plain = Settings(short = s.short, vertical = s.vertical, hevc = s.hevc, mbps = s.mbps)
+  if (live != null) fx += Enhance(live) else if (s != plain) fx += Enhance { s }
   return fx
 }
 

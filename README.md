@@ -5,4 +5,4 @@ APK release ditandatangani kunci debug (untuk uji, bukan Play Store).
 Ada: impor, info video, pratinjau sebelum/sesudah, kecerahan/kontras/saturasi, downscale, H.264/H.265, AAC, bitrate, progres, batal, simpan, bagikan. HDR di-tone-map ke SDR (perlu Android 10+).
 Belum ada: AI, upscaling, denoise, output HDR, ubah FPS, split-screen, multi-video, FFmpeg, Gradle Wrapper.
 Status: belum dikompilasi atau diuji di perangkat.
-Baru di 0.4: Color Studio dan pengurangan noise ringan (ini menggantikan catatan "Belum ada: denoise"). Baru di 0.2: persentase slider, pratinjau efek langsung, ketajaman, 9:16, preset TikTok/Instagram/YouTube.
+Baru di 0.5: split-screen dengan slider (menggantikan catatan "Belum ada: split-screen"), perbaikan pratinjau saat dijeda. Baru di 0.4: Color Studio dan pengurangan noise ringan (ini menggantikan catatan "Belum ada: denoise"). Baru di 0.2: persentase slider, pratinjau efek langsung, ketajaman, 9:16, preset TikTok/Instagram/YouTube.

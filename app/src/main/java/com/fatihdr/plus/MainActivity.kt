@@ -36,6 +36,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.transformer.*
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.conflate
 import java.io.File
 
 class MainActivity : ComponentActivity() {
@@ -60,6 +61,7 @@ class MainActivity : ComponentActivity() {
     var progress by remember { mutableIntStateOf(0) }
     var result by remember { mutableStateOf<Uri?>(null) }
     var showResult by remember { mutableStateOf(false) }
+    var split by remember { mutableFloatStateOf(0f) }
     var effectOn by remember { mutableStateOf(true) }
     var msg by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
@@ -104,7 +106,11 @@ class MainActivity : ComponentActivity() {
       val i = info
       if (i != null) Glass {
         val shown = if (showResult) result!! else src!!
-        Preview(shown, i, if (showResult || !effectOn) Settings() else s, busy)
+        Preview(shown, i, if (showResult) Settings() else if (!effectOn) Settings(vertical = s.vertical, short = s.short) else s.copy(split = split), busy)
+        if (!showResult && effectOn && !i.hdr) {
+          Text("Bandingkan (kiri asli): ${(split * 100).roundToInt()}%")
+          GlassSlider(split, 0f..1f) { split = it }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           FilterChip(!showResult && !effectOn, { showResult = false; effectOn = false }, { Text("Asli") })
           FilterChip(!showResult && effectOn, { showResult = false; effectOn = true }, { Text("Pratinjau") })
@@ -198,17 +204,23 @@ class MainActivity : ComponentActivity() {
     GlassSlider(v / max * 100, (if (negative) -100f else 0f)..100f) { set(it.roundToInt() / 100f * max) }
   }
 
+  class Live { @Volatile var s = Settings(); var player: ExoPlayer? = null }
+
   @OptIn(UnstableApi::class)
   @Composable
   fun Preview(uri: Uri, info: Info, s: Settings, busy: Boolean) {
-    val fx = if (info.hdr) Settings() else s
-    val player = remember(uri) {
+    val live = remember(uri) { Live() }
+    val latest = rememberUpdatedState(s)
+    val player = remember(uri, s.vertical, s.short) {
+      live.s = s
+      val old = live.player
       ExoPlayer.Builder(this).build().apply {
-        setVideoEffects(effects(info, fx))
-        setMediaItem(MediaItem.fromUri(uri))
+        if (!info.hdr) setVideoEffects(effects(info, s) { live.s })
+        setMediaItem(MediaItem.fromUri(uri), old?.currentPosition ?: 0L)
         repeatMode = Player.REPEAT_MODE_ONE
+        playWhenReady = old?.playWhenReady ?: true
         prepare()
-        playWhenReady = true
+        live.player = this
       }
     }
     DisposableEffect(player) {
@@ -216,14 +228,22 @@ class MainActivity : ComponentActivity() {
       lifecycle.addObserver(observer)
       onDispose { lifecycle.removeObserver(observer); player.release() }
     }
-    LaunchedEffect(player, fx) {
-      delay(200)
-      player.setVideoEffects(effects(info, fx))
-      if (!player.isPlaying) player.seekTo(player.currentPosition)
+    LaunchedEffect(player) {
+      snapshotFlow { latest.value }.conflate().collect {
+        live.s = it
+        if (!player.playWhenReady && player.playbackState == Player.STATE_READY) {
+          player.volume = 0f
+          player.play()
+          delay(150)
+          player.pause()
+          player.volume = 1f
+        }
+      }
     }
     LaunchedEffect(player, busy) { if (busy) player.pause() }
     key(player) {
-      AndroidView({ PlayerView(it).apply { this.player = player } }, Modifier.fillMaxWidth().height((LocalConfiguration.current.screenHeightDp * 0.3f).dp))
+      AndroidView({ PlayerView(it).apply { this.player = player } },
+        Modifier.fillMaxWidth().height((LocalConfiguration.current.screenHeightDp * 0.27f).dp))
     }
   }
 }

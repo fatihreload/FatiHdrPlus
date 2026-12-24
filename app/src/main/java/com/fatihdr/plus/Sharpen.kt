@@ -19,6 +19,7 @@ precision mediump float;
 uniform sampler2D uTex;
 uniform vec2 uStep;
 uniform float uAmount, uDenoise, uTemp, uTint, uGamma, uShadow, uHigh, uVib;
+uniform float uBright, uContrast, uSat, uSplit;
 varying vec2 vUv;
 void main() {
   vec4 c = texture2D(uTex, vUv);
@@ -30,6 +31,9 @@ void main() {
     n += p; sum += p * w; total += w;
   }
   vec3 rgb = mix(c.rgb, sum / total, uDenoise) + (c.rgb * 4.0 - n) * uAmount;
+  rgb += uBright;
+  rgb = (rgb - 0.5) * ((1.0 + uContrast) / (1.0001 - uContrast)) + 0.5;
+  rgb = mix(vec3(dot(rgb, vec3(0.2126, 0.7152, 0.0722))), rgb, 1.0 + uSat);
   rgb *= vec3(1.0 + 0.2 * uTemp, 1.0, 1.0 - 0.2 * uTemp);
   rgb *= vec3(1.0 + 0.1 * uTint, 1.0 - 0.15 * uTint, 1.0 + 0.1 * uTint);
   float l = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
@@ -39,10 +43,12 @@ void main() {
   l = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
   rgb = mix(vec3(l), rgb, 1.0 + uVib * (1.0 - sat));
   gl_FragColor = vec4(clamp(rgb, 0.0, 1.0), c.a);
+  if (vUv.x < uSplit) gl_FragColor = c;
+  if (uSplit > 0.0 && abs(vUv.x - uSplit) < uStep.x * 2.0) gl_FragColor = vec4(1.0);
 }
 """
 
-class Enhance(private val s: Settings) : GlEffect {
+class Enhance(private val get: () -> Settings) : GlEffect {
   override fun toGlShaderProgram(context: Context, useHdr: Boolean): GlShaderProgram =
     object : BaseGlShaderProgram(useHdr, 1) {
       private val program = GlProgram(VERTEX, FRAGMENT).apply {
@@ -58,8 +64,10 @@ class Enhance(private val s: Settings) : GlEffect {
           program.use()
           program.setSamplerTexIdUniform("uTex", inputTexId, 0)
           program.setFloatsUniform("uStep", step)
+          val s = get()
           for ((name, value) in listOf("uAmount" to s.sharpen, "uDenoise" to s.denoise, "uTemp" to s.temp,
-              "uTint" to s.tint, "uGamma" to s.gamma, "uShadow" to s.shadow, "uHigh" to s.highlight, "uVib" to s.vibrance))
+              "uTint" to s.tint, "uGamma" to s.gamma, "uShadow" to s.shadow, "uHigh" to s.highlight, "uVib" to s.vibrance,
+              "uBright" to s.brightness, "uContrast" to s.contrast, "uSat" to s.saturation / 100f, "uSplit" to s.split))
             program.setFloatUniform(name, value)
           program.bindAttributesAndUniforms()
           GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
