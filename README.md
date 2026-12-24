@@ -1,2 +1,7 @@
-# FatiHdr-
-FatiHdr+
+# FatiHdr+ 0.1
+Build: unggah isi folder ini ke root repo GitHub (termasuk .github), buka tab Actions, unduh artifact FatiHdr-APK.
+APK release ditandatangani kunci debug (untuk uji, bukan Play Store).
+
+Ada: impor, info video, pratinjau sebelum/sesudah, kecerahan/kontras/saturasi, downscale, H.264/H.265, AAC, bitrate, progres, batal, simpan, bagikan. HDR di-tone-map ke SDR (perlu Android 10+).
+Belum ada: AI, upscaling, denoise/sharpen, output HDR, ubah FPS, split-screen, preset platform, multi-video, FFmpeg, Gradle Wrapper.
+Status: belum dikompilasi atau diuji di perangkat.

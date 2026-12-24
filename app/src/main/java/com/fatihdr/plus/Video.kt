@@ -1,0 +1,74 @@
+package com.fatihdr.plus
+
+import android.content.*
+import android.media.*
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import androidx.annotation.OptIn
+import androidx.media3.common.*
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.effect.*
+import androidx.media3.transformer.*
+import java.io.File
+
+data class Info(val w: Int, val h: Int, val fps: Int?, val kbps: Int, val ms: Long, val codec: String, val hdr: Boolean) {
+  val short get() = minOf(w, h)
+}
+
+fun readInfo(c: Context, uri: Uri): Info {
+  val r = MediaMetadataRetriever(); val x = MediaExtractor()
+  try {
+    r.setDataSource(c, uri); x.setDataSource(c, uri, null)
+    fun n(k: Int) = r.extractMetadata(k)?.toLongOrNull() ?: 0L
+    val f = (0 until x.trackCount).map { x.getTrackFormat(it) }
+      .first { it.getString(MediaFormat.KEY_MIME)!!.startsWith("video/") }
+    var w = n(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH).toInt()
+    var h = n(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT).toInt()
+    if (n(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION) % 180 != 0L) w = h.also { h = w }
+    val fps = runCatching { f.getInteger(MediaFormat.KEY_FRAME_RATE) }.getOrNull()
+    val transfer = if (f.containsKey(MediaFormat.KEY_COLOR_TRANSFER)) f.getInteger(MediaFormat.KEY_COLOR_TRANSFER) else 0
+    return Info(w, h, fps, (n(MediaMetadataRetriever.METADATA_KEY_BITRATE) / 1000).toInt(),
+      n(MediaMetadataRetriever.METADATA_KEY_DURATION), f.getString(MediaFormat.KEY_MIME)!!,
+      transfer == MediaFormat.COLOR_TRANSFER_ST2084 || transfer == MediaFormat.COLOR_TRANSFER_HLG)
+  } finally { r.release(); x.release() }
+}
+
+data class Settings(val brightness: Float = 0f, val contrast: Float = 0f, val saturation: Float = 0f,
+  val short: Int = 0, val hevc: Boolean = false, val mbps: Int = 12)
+
+@OptIn(UnstableApi::class)
+fun export(c: Context, uri: Uri, info: Info, s: Settings, out: File, done: (String?) -> Unit): Transformer {
+  val fx = mutableListOf<Effect>()
+  if (s.brightness != 0f) fx += Brightness(s.brightness)
+  if (s.contrast != 0f) fx += Contrast(s.contrast)
+  if (s.saturation != 0f) fx += HslAdjustment.Builder().adjustSaturation(s.saturation).build()
+  if (s.short in 1 until info.short) fx += Presentation.createForHeight(s.short * info.h / info.short / 2 * 2)
+  val enc = DefaultEncoderFactory.Builder(c)
+    .setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(s.mbps * 1_000_000).build()).build()
+  val t = Transformer.Builder(c).setEncoderFactory(enc)
+    .setVideoMimeType(if (s.hevc) MimeTypes.VIDEO_H265 else MimeTypes.VIDEO_H264)
+    .setAudioMimeType(MimeTypes.AUDIO_AAC)
+    .addListener(object : Transformer.Listener {
+      override fun onCompleted(composition: Composition, exportResult: ExportResult) = done(null)
+      override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) =
+        done(exportException.errorCodeName)
+    }).build()
+  val item = EditedMediaItem.Builder(MediaItem.fromUri(uri)).setEffects(Effects(emptyList(), fx)).build()
+  val comp = Composition.Builder(listOf(EditedMediaItemSequence(listOf(item))))
+  if (info.hdr) comp.setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL)
+  t.start(comp.build(), out.absolutePath)
+  return t
+}
+
+fun saveToGallery(c: Context, f: File): Uri {
+  val v = ContentValues().apply {
+    put(MediaStore.Video.Media.DISPLAY_NAME, "FatiHdr_${System.currentTimeMillis()}.mp4")
+    put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+    if (Build.VERSION.SDK_INT >= 29) put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/FatiHdr")
+  }
+  val uri = c.contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, v)!!
+  c.contentResolver.openOutputStream(uri)!!.use { o -> f.inputStream().use { it.copyTo(o) } }
+  return uri
+}
