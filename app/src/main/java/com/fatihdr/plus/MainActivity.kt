@@ -12,6 +12,13 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import kotlin.math.roundToInt
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.*
 import androidx.activity.result.PickVisualMediaRequest
@@ -35,8 +42,10 @@ class MainActivity : ComponentActivity() {
   override fun onCreate(b: Bundle?) {
     super.onCreate(b)
     setContent {
-      MaterialTheme(darkColorScheme(primary = Color(0xFF00D9FF), secondary = Color(0xFFB267FF), tertiary = Color(0xFFFFD60A))) {
-        Surface(Modifier.fillMaxSize()) { App() }
+      MaterialTheme(darkColorScheme(primary = Color(0xFF0A84FF), onPrimary = Color.White, secondaryContainer = Color(0x55FFFFFF), tertiary = Color(0xFFFFD60A))) {
+        Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF0B1B4A), Color(0xFF45217A), Color(0xFF075A6B))))) {
+          Surface(Modifier.fillMaxSize(), color = Color.Transparent, contentColor = Color.White) { App() }
+        }
       }
     }
   }
@@ -90,12 +99,10 @@ class MainActivity : ComponentActivity() {
       }
     }
 
-    Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(8.dp)) {
-      Text("FatiHdr+", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.tertiary)
-      Text("Enhance • Optimize • Share")
-      Button({ pick.launch(PickVisualMediaRequest(PickVisualMedia.VideoOnly)) }, enabled = !busy) { Text("Pilih video") }
+    Column(Modifier.safeDrawingPadding().padding(horizontal = 12.dp), Arrangement.spacedBy(8.dp)) {
+      Text("FatiHdr+", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.tertiary)
       val i = info
-      if (i != null) {
+      if (i != null) Glass {
         val shown = if (showResult) result!! else src!!
         Preview(shown, i, if (showResult || !effectOn) Settings() else s, busy)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -103,9 +110,14 @@ class MainActivity : ComponentActivity() {
           FilterChip(!showResult && effectOn, { showResult = false; effectOn = true }, { Text("Pratinjau") })
           if (result != null) FilterChip(showResult, { showResult = true }, { Text("Hasil") })
         }
+      }
+      Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 16.dp), Arrangement.spacedBy(10.dp)) {
+      Button({ pick.launch(PickVisualMediaRequest(PickVisualMedia.VideoOnly)) }, enabled = !busy) { Text("Pilih video") }
+      if (i != null) {
         if (i.hdr) Text("Pratinjau efek belum tersedia untuk video HDR")
         Text("${i.w}×${i.h} • ${i.fps ?: "?"} FPS • ${i.kbps} kbps\n${i.codec} • ${if (i.hdr) "HDR → akan di-tone-map ke SDR" else "SDR"} • ${i.ms / 1000} dtk")
         fun change(n: Settings) { s = n; showResult = false; effectOn = true }
+        Glass {
         Text("Preset")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           val hd = if (i.short > 1080) 1080 else 0
@@ -114,11 +126,15 @@ class MainActivity : ComponentActivity() {
           AssistChip({ change(s.copy(vertical = false, short = 0, hevc = false, mbps = 16)) }, { Text("YouTube") })
         }
         FilterChip(s.vertical, { change(s.copy(vertical = !s.vertical)) }, { Text("9:16 (potong tepi)") })
+        }
+        Glass {
         Adjust("Kecerahan", s.brightness, 0.3f, true) { change(s.copy(brightness = it)) }
         Adjust("Kontras", s.contrast, 0.5f, true) { change(s.copy(contrast = it)) }
         Adjust("Saturasi", s.saturation, 40f, true) { change(s.copy(saturation = it)) }
         Adjust("Ketajaman", s.sharpen, 0.6f, false) { change(s.copy(sharpen = it)) }
         TextButton({ change(Settings()) }) { Text("Reset semua") }
+        }
+        Glass {
         Text("Resolusi")
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
           for (r in listOf(0, 720, 1080, 1440)) if (r == 0 || r < i.short)
@@ -126,8 +142,9 @@ class MainActivity : ComponentActivity() {
         }
         FilterChip(s.hevc, { change(s.copy(hevc = !s.hevc)) }, { Text(if (s.hevc) "H.265" else "H.264") })
         Text("Bitrate ${s.mbps} Mbps")
-        Slider(s.mbps.toFloat(), { change(s.copy(mbps = it.toInt())) }, valueRange = 4f..40f)
+        GlassSlider(s.mbps.toFloat(), 4f..40f) { change(s.copy(mbps = it.toInt())) }
         Text("Perkiraan ukuran: ${i.ms * s.mbps / 8000} MB")
+        }
         Button({
           if (Build.VERSION.SDK_INT < 29) permission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE) else start()
         }, Modifier.fillMaxWidth(), enabled = !busy) { Text("Proses & simpan") }
@@ -143,13 +160,32 @@ class MainActivity : ComponentActivity() {
           .putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Bagikan"))
       }) { Text("Bagikan") } }
     }
+    }
+  }
+
+  @Composable
+  fun Glass(content: @Composable ColumnScope.() -> Unit) {
+    val shape = RoundedCornerShape(28.dp)
+    Column(Modifier.fillMaxWidth().clip(shape)
+      .background(Brush.verticalGradient(listOf(Color(0x33FFFFFF), Color(0x12FFFFFF))))
+      .border(1.dp, Brush.linearGradient(listOf(Color(0x99FFFFFF), Color(0x11FFFFFF), Color(0x55FFFFFF))), shape)
+      .padding(14.dp), Arrangement.spacedBy(6.dp), content = content)
+  }
+
+  @kotlin.OptIn(ExperimentalMaterial3Api::class)
+  @Composable
+  fun GlassSlider(v: Float, range: ClosedFloatingPointRange<Float>, set: (Float) -> Unit) {
+    val colors = SliderDefaults.colors(activeTrackColor = Color(0xFF0A84FF), inactiveTrackColor = Color(0x44FFFFFF))
+    Slider(v, set, valueRange = range,
+      thumb = { Box(Modifier.size(38.dp, 24.dp).background(Color(0xEEFFFFFF), CircleShape)) },
+      track = { SliderDefaults.Track(it, Modifier.height(6.dp), colors = colors, drawStopIndicator = null, thumbTrackGapSize = 0.dp) })
   }
 
   @Composable
   fun Adjust(label: String, v: Float, max: Float, negative: Boolean, set: (Float) -> Unit) {
     val percent = (v / max * 100).roundToInt()
     Text("$label: ${if (negative && percent > 0) "+" else ""}$percent%")
-    Slider(v / max * 100, { set(it.roundToInt() / 100f * max) }, valueRange = (if (negative) -100f else 0f)..100f)
+    GlassSlider(v / max * 100, (if (negative) -100f else 0f)..100f) { set(it.roundToInt() / 100f * max) }
   }
 
   @OptIn(UnstableApi::class)
@@ -177,7 +213,7 @@ class MainActivity : ComponentActivity() {
     }
     LaunchedEffect(player, busy) { if (busy) player.pause() }
     key(player) {
-      AndroidView({ PlayerView(it).apply { this.player = player } }, Modifier.fillMaxWidth().height(300.dp))
+      AndroidView({ PlayerView(it).apply { this.player = player } }, Modifier.fillMaxWidth().height((LocalConfiguration.current.screenHeightDp * 0.3f).dp))
     }
   }
 }
