@@ -5,7 +5,13 @@ import android.content.Intent
 import android.net.Uri
 import android.os.*
 import android.view.WindowManager
-import android.widget.*
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
+import kotlin.math.roundToInt
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.*
 import androidx.activity.result.PickVisualMediaRequest
@@ -45,6 +51,7 @@ class MainActivity : ComponentActivity() {
     var progress by remember { mutableIntStateOf(0) }
     var result by remember { mutableStateOf<Uri?>(null) }
     var showResult by remember { mutableStateOf(false) }
+    var effectOn by remember { mutableStateOf(true) }
     var msg by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     val busy = job != null || msg == "Menyimpan…"
@@ -90,25 +97,36 @@ class MainActivity : ComponentActivity() {
       val i = info
       if (i != null) {
         val shown = if (showResult) result!! else src!!
-        key(shown) {
-          AndroidView({ c -> VideoView(c).apply {
-            setVideoURI(shown)
-            setMediaController(MediaController(c).also { it.setAnchorView(this) })
-            setOnPreparedListener { seekTo(1) }
-          } }, Modifier.fillMaxWidth().height(360.dp))
+        Preview(shown, i, if (showResult || !effectOn) Settings() else s, busy)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          FilterChip(!showResult && !effectOn, { showResult = false; effectOn = false }, { Text("Asli") })
+          FilterChip(!showResult && effectOn, { showResult = false; effectOn = true }, { Text("Pratinjau") })
+          if (result != null) FilterChip(showResult, { showResult = true }, { Text("Hasil") })
         }
-        if (result != null) FilterChip(showResult, { showResult = !showResult }, { Text(if (showResult) "Sesudah" else "Sebelum") })
+        if (i.hdr) Text("Pratinjau efek belum tersedia untuk video HDR")
         Text("${i.w}×${i.h} • ${i.fps ?: "?"} FPS • ${i.kbps} kbps\n${i.codec} • ${if (i.hdr) "HDR → akan di-tone-map ke SDR" else "SDR"} • ${i.ms / 1000} dtk")
-        Adjust("Kecerahan", s.brightness, -0.3f..0.3f) { s = s.copy(brightness = it) }
-        Adjust("Kontras", s.contrast, -0.5f..0.5f) { s = s.copy(contrast = it) }
-        Adjust("Saturasi", s.saturation, -40f..40f) { s = s.copy(saturation = it) }
+        fun change(n: Settings) { s = n; showResult = false; effectOn = true }
+        Text("Preset")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          val hd = if (i.short > 1080) 1080 else 0
+          AssistChip({ change(s.copy(vertical = true, short = hd, hevc = false, mbps = 12)) }, { Text("TikTok") })
+          AssistChip({ change(s.copy(vertical = true, short = hd, hevc = false, mbps = 10)) }, { Text("Instagram") })
+          AssistChip({ change(s.copy(vertical = false, short = 0, hevc = false, mbps = 16)) }, { Text("YouTube") })
+        }
+        FilterChip(s.vertical, { change(s.copy(vertical = !s.vertical)) }, { Text("9:16 (potong tepi)") })
+        Adjust("Kecerahan", s.brightness, 0.3f, true) { change(s.copy(brightness = it)) }
+        Adjust("Kontras", s.contrast, 0.5f, true) { change(s.copy(contrast = it)) }
+        Adjust("Saturasi", s.saturation, 40f, true) { change(s.copy(saturation = it)) }
+        Adjust("Ketajaman", s.sharpen, 0.6f, false) { change(s.copy(sharpen = it)) }
+        TextButton({ change(Settings()) }) { Text("Reset semua") }
         Text("Resolusi")
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
           for (r in listOf(0, 720, 1080, 1440)) if (r == 0 || r < i.short)
-            FilterChip(s.short == r, { s = s.copy(short = r) }, { Text(if (r == 0) "Asli" else "${r}p") })
+            FilterChip(s.short == r, { change(s.copy(short = r)) }, { Text(if (r == 0) "Asli" else "${r}p") })
         }
-        FilterChip(s.hevc, { s = s.copy(hevc = !s.hevc) }, { Text(if (s.hevc) "H.265" else "H.264") })
-        Adjust("Bitrate ${s.mbps} Mbps", s.mbps.toFloat(), 4f..40f) { s = s.copy(mbps = it.toInt()) }
+        FilterChip(s.hevc, { change(s.copy(hevc = !s.hevc)) }, { Text(if (s.hevc) "H.265" else "H.264") })
+        Text("Bitrate ${s.mbps} Mbps")
+        Slider(s.mbps.toFloat(), { change(s.copy(mbps = it.toInt())) }, valueRange = 4f..40f)
         Text("Perkiraan ukuran: ${i.ms * s.mbps / 8000} MB")
         Button({
           if (Build.VERSION.SDK_INT < 29) permission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE) else start()
@@ -128,7 +146,38 @@ class MainActivity : ComponentActivity() {
   }
 
   @Composable
-  fun Adjust(label: String, v: Float, range: ClosedFloatingPointRange<Float>, set: (Float) -> Unit) {
-    Text(label); Slider(v, set, valueRange = range)
+  fun Adjust(label: String, v: Float, max: Float, negative: Boolean, set: (Float) -> Unit) {
+    val percent = (v / max * 100).roundToInt()
+    Text("$label: ${if (negative && percent > 0) "+" else ""}$percent%")
+    Slider(v / max * 100, { set(it.roundToInt() / 100f * max) }, valueRange = (if (negative) -100f else 0f)..100f)
+  }
+
+  @OptIn(UnstableApi::class)
+  @Composable
+  fun Preview(uri: Uri, info: Info, s: Settings, busy: Boolean) {
+    val fx = if (info.hdr) Settings() else s
+    val player = remember(uri) {
+      ExoPlayer.Builder(this).build().apply {
+        setVideoEffects(effects(info, fx))
+        setMediaItem(MediaItem.fromUri(uri))
+        repeatMode = Player.REPEAT_MODE_ONE
+        prepare()
+        playWhenReady = true
+      }
+    }
+    DisposableEffect(player) {
+      val observer = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_STOP) player.pause() }
+      lifecycle.addObserver(observer)
+      onDispose { lifecycle.removeObserver(observer); player.release() }
+    }
+    LaunchedEffect(player, fx) {
+      delay(200)
+      player.setVideoEffects(effects(info, fx))
+      if (!player.isPlaying) player.seekTo(player.currentPosition)
+    }
+    LaunchedEffect(player, busy) { if (busy) player.pause() }
+    key(player) {
+      AndroidView({ PlayerView(it).apply { this.player = player } }, Modifier.fillMaxWidth().height(300.dp))
+    }
   }
 }

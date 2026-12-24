@@ -36,15 +36,27 @@ fun readInfo(c: Context, uri: Uri): Info {
 }
 
 data class Settings(val brightness: Float = 0f, val contrast: Float = 0f, val saturation: Float = 0f,
-  val short: Int = 0, val hevc: Boolean = false, val mbps: Int = 12)
+  val short: Int = 0, val hevc: Boolean = false, val mbps: Int = 12, val sharpen: Float = 0f, val vertical: Boolean = false)
 
 @OptIn(UnstableApi::class)
-fun export(c: Context, uri: Uri, info: Info, s: Settings, out: File, done: (String?) -> Unit): Transformer {
+fun effects(info: Info, s: Settings): List<Effect> {
   val fx = mutableListOf<Effect>()
+  var w = info.w; var h = info.h
+  if (s.vertical) {
+    fx += Presentation.createForAspectRatio(9f / 16f, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP)
+    if (w * 16 > h * 9) w = h * 9 / 16 else h = w * 16 / 9
+  }
+  if (s.short in 1 until minOf(w, h)) fx += Presentation.createForHeight(s.short * h / minOf(w, h) / 2 * 2)
   if (s.brightness != 0f) fx += Brightness(s.brightness)
   if (s.contrast != 0f) fx += Contrast(s.contrast)
   if (s.saturation != 0f) fx += HslAdjustment.Builder().adjustSaturation(s.saturation).build()
-  if (s.short in 1 until info.short) fx += Presentation.createForHeight(s.short * info.h / info.short / 2 * 2)
+  if (s.sharpen > 0f) fx += Sharpen(s.sharpen)
+  return fx
+}
+
+@OptIn(UnstableApi::class)
+fun export(c: Context, uri: Uri, info: Info, s: Settings, out: File, done: (String?) -> Unit): Transformer {
+  val fx = effects(info, s)
   val enc = DefaultEncoderFactory.Builder(c)
     .setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(s.mbps * 1_000_000).build()).build()
   val t = Transformer.Builder(c).setEncoderFactory(enc)
