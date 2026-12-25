@@ -147,10 +147,12 @@ class MainActivity : ComponentActivity() {
         Text("Preset")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           val hd = if (i.short > 1080) 1080 else 0
-          AssistChip({ change(s.copy(vertical = true, short = hd, hevc = false, mbps = 12)) }, { Text("TikTok") })
-          AssistChip({ change(s.copy(vertical = true, short = hd, hevc = false, mbps = 10)) }, { Text("Instagram") })
-          AssistChip({ change(s.copy(vertical = false, short = 0, hevc = false, mbps = 16)) }, { Text("YouTube") })
+          for ((name, p) in listOf("TikTok" to s.copy(vertical = true, short = hd, hevc = false, mbps = 12),
+              "Instagram" to s.copy(vertical = true, short = hd, hevc = false, mbps = 10),
+              "YouTube" to s.copy(vertical = false, short = 0, hevc = false, mbps = 16)))
+            FilterChip(s == p, { change(p) }, { Text(if (s == p) "✓ $name" else name) })
         }
+        Text("Aktif: ${if (s.vertical) "9:16" else "rasio asli"} • ${if (s.short == 0) "resolusi asli" else "${s.short}p"} • ${if (s.hevc) "H.265" else "H.264"} • ${s.mbps} Mbps")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           AssistChip({ savePreset(this@MainActivity, s); msg = "Preset tersimpan" }, { Text("Simpan preset saya") })
           AssistChip({ loadPreset(this@MainActivity)?.let { change(it) } ?: run { msg = "Belum ada preset" } },
