@@ -23,7 +23,7 @@ fun deviceReport(c: Context): String {
 
 fun savePreset(c: Context, s: Settings) {
   val values = listOf(s.brightness, s.contrast, s.saturation, s.short, s.hevc, s.mbps, s.sharpen, s.vertical,
-    s.denoise, s.temp, s.tint, s.gamma, s.shadow, s.highlight, s.vibrance, s.fps)
+    s.denoise, s.temp, s.tint, s.gamma, s.shadow, s.highlight, s.vibrance, s.fps, s.deband)
   c.getSharedPreferences("fatihdr", 0).edit().putString("preset", values.joinToString(",")).apply()
 }
 
@@ -31,5 +31,5 @@ fun loadPreset(c: Context): Settings? = runCatching {
   val v = c.getSharedPreferences("fatihdr", 0).getString("preset", null)!!.split(",")
   fun f(i: Int) = v[i].toFloat()
   Settings(f(0), f(1), f(2), v[3].toInt(), v[4].toBoolean(), v[5].toInt(), f(6), v[7].toBoolean(),
-    f(8), f(9), f(10), f(11), f(12), f(13), f(14), fps = v[15].toInt())
+    f(8), f(9), f(10), f(11), f(12), f(13), f(14), fps = v[15].toInt(), deband = v.getOrNull(16)?.toFloat() ?: 0f)
 }.getOrNull()

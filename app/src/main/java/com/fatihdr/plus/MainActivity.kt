@@ -162,6 +162,7 @@ class MainActivity : ComponentActivity() {
         Adjust("Kecerahan", s.brightness, 0.3f, true) { change(s.copy(brightness = it)) }
         Adjust("Kontras", s.contrast, 0.5f, true) { change(s.copy(contrast = it)) }
         Adjust("Saturasi", s.saturation, 40f, true) { change(s.copy(saturation = it)) }
+        Adjust("Kurangi banding", s.deband, 1f, false) { change(s.copy(deband = it)) }
         Adjust("Ketajaman", s.sharpen, 0.6f, false) { change(s.copy(sharpen = it)) }
         }
         if (tab == 1) AiTest(src!!, i)

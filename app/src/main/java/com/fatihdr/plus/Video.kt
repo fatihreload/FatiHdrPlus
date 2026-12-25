@@ -38,7 +38,7 @@ fun readInfo(c: Context, uri: Uri): Info {
 data class Settings(val brightness: Float = 0f, val contrast: Float = 0f, val saturation: Float = 0f,
   val short: Int = 0, val hevc: Boolean = false, val mbps: Int = 12, val sharpen: Float = 0f, val vertical: Boolean = false,
   val denoise: Float = 0f, val temp: Float = 0f, val tint: Float = 0f, val gamma: Float = 0f,
-  val shadow: Float = 0f, val highlight: Float = 0f, val vibrance: Float = 0f, val split: Float = 0f, val fps: Int = 0, val keepHdr: Boolean = false, val zoom: Float = 1f)
+  val shadow: Float = 0f, val highlight: Float = 0f, val vibrance: Float = 0f, val split: Float = 0f, val fps: Int = 0, val keepHdr: Boolean = false, val zoom: Float = 1f, val deband: Float = 0f)
 
 @OptIn(UnstableApi::class)
 fun effects(info: Info, s: Settings, live: (() -> Settings)? = null): List<Effect> {
