@@ -116,10 +116,6 @@ class MainActivity : ComponentActivity() {
       if (i != null) Glass {
         val shown = if (showResult) result!! else src!!
         Preview(shown, i, if (showResult) Settings() else if (!effectOn) Settings(vertical = s.vertical, short = s.short) else s.copy(split = split), busy)
-        if (!showResult && effectOn && !i.hdr) {
-          Text("Bandingkan (kiri asli): ${(split * 100).roundToInt()}%")
-          GlassSlider(split, 0f..1f) { split = it }
-        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           FilterChip(!showResult && !effectOn, { showResult = false; effectOn = false }, { Text("Asli") })
           FilterChip(!showResult && effectOn, { showResult = false; effectOn = true }, { Text("Pratinjau") })
@@ -136,6 +132,10 @@ class MainActivity : ComponentActivity() {
         Text("${i.w}×${i.h} • ${i.fps ?: "?"} FPS • ${i.kbps} kbps\n${i.codec} • ${if (i.hdr) "HDR → akan di-tone-map ke SDR" else "SDR"} • ${i.ms / 1000} dtk")
         fun change(n: Settings) { s = n; showResult = false; effectOn = true }
         Glass {
+        if (!showResult && effectOn && !i.hdr) {
+          Text("Bandingkan (kiri asli): ${(split * 100).roundToInt()}%")
+          GlassSlider(split, 0f..1f) { split = it }
+        }
         Text("Preset")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           val hd = if (i.short > 1080) 1080 else 0

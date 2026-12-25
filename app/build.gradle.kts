@@ -3,8 +3,16 @@ plugins {
 }
 android {
   namespace = "com.fatihdr.plus"; compileSdk = 35
-  defaultConfig { applicationId = "com.fatihdr.plus"; minSdk = 26; targetSdk = 35; versionCode = 8; versionName = "0.8" }
-  buildTypes { release { signingConfig = signingConfigs.getByName("debug") } }
+  defaultConfig { applicationId = "com.fatihdr.plus"; minSdk = 26; targetSdk = 35; versionCode = 9; versionName = "0.9" }
+  signingConfigs {
+    create("release") {
+      System.getenv("KEYSTORE_FILE")?.let {
+        storeFile = file(it); storeType = "pkcs12"; keyAlias = "fatihdr"
+        storePassword = System.getenv("KEYSTORE_PASSWORD"); keyPassword = System.getenv("KEYSTORE_PASSWORD")
+      }
+    }
+  }
+  buildTypes { release { signingConfig = signingConfigs.getByName("release") } }
   buildFeatures { compose = true }
   compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
   kotlinOptions { jvmTarget = "17" }
