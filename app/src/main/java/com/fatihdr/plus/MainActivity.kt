@@ -21,7 +21,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.Alignment
 import android.view.LayoutInflater
-import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.activity.ComponentActivity
@@ -117,16 +116,18 @@ class MainActivity : ComponentActivity() {
     }
 
     Column(Modifier.safeDrawingPadding().padding(horizontal = 12.dp), Arrangement.spacedBy(8.dp)) {
-      Text("FatiHdr+", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.tertiary)
-      val i = info
-      if (i != null) Glass {
-        val shown = if (showResult) result!! else src!!
-        Preview(shown, i, if (showResult) Settings(vertical = s.vertical) else if (!effectOn) Settings(vertical = s.vertical, short = s.short) else s.copy(split = split, zoom = zoom), busy)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+        Text("FatiHdr+", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.tertiary)
+        if (info != null) {
           FilterChip(!showResult && !effectOn, { showResult = false; effectOn = false }, { Text("Asli") })
           FilterChip(!showResult && effectOn, { showResult = false; effectOn = true }, { Text("Pratinjau") })
           if (result != null) FilterChip(showResult, { showResult = true }, { Text("Hasil") })
         }
+      }
+      val i = info
+      if (i != null) Glass {
+        val shown = if (showResult) result!! else src!!
+        Preview(shown, i, if (showResult) Settings(vertical = s.vertical) else if (!effectOn) Settings(vertical = s.vertical, short = s.short) else s.copy(split = split, zoom = zoom), busy)
       }
       Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 16.dp), Arrangement.spacedBy(10.dp)) {
       if (tab == 0) Button({ pick.launch(PickVisualMediaRequest(PickVisualMedia.VideoOnly)) }, enabled = !busy) { Text("Pilih video") }
@@ -294,11 +295,18 @@ class MainActivity : ComponentActivity() {
     LaunchedEffect(player, busy) { if (busy) player.pause() }
     val height = (LocalConfiguration.current.screenHeightDp * if (s.vertical || info.h > info.w) 0.34f else 0.26f).dp
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-      key(player) {
-        AndroidView(
-          { (LayoutInflater.from(it).inflate(R.layout.player, null) as PlayerView).apply { this.player = player } },
-          (if (s.vertical) Modifier.width(height * 9f / 16f) else Modifier.fillMaxWidth()).height(height).clipToBounds(),
-          update = { it.resizeMode = if (s.vertical) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT })
+      // 9:16: tampilan dibuat seukuran video lalu kelebihannya dipotong oleh kotak
+      val boxWidth = height * 9f / 16f
+      val ratio = info.w.toFloat() / info.h
+      val wide = ratio > 9f / 16f
+      Box((if (s.vertical) Modifier.width(boxWidth) else Modifier.fillMaxWidth()).height(height).clipToBounds(),
+        contentAlignment = Alignment.Center) {
+        key(player) {
+          AndroidView(
+            { (LayoutInflater.from(it).inflate(R.layout.player, null) as PlayerView).apply { this.player = player } },
+            if (s.vertical) Modifier.requiredSize(if (wide) height * ratio else boxWidth, if (wide) height else boxWidth / ratio)
+            else Modifier.fillMaxSize())
+        }
       }
     }
     var position by remember(player) { mutableFloatStateOf(0f) }
