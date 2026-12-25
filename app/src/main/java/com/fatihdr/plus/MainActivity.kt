@@ -281,11 +281,13 @@ class MainActivity : ComponentActivity() {
       onDispose { lifecycle.removeObserver(observer); player.release() }
     }
     LaunchedEffect(player) {
+      var step = 1L
       snapshotFlow { latest.value }.conflate().collect {
         live.s = it.copy(mask = it.vertical)
         if (!player.playWhenReady) {
-          // Gambar ulang frame yang sama, posisi tidak maju
-          player.seekTo(player.currentPosition)
+          // Lompat 1 ms bolak-balik: posisi sama persis diabaikan pemutar
+          player.seekTo((player.currentPosition + step).coerceAtLeast(0L))
+          step = -step
           delay(120)
         }
       }
