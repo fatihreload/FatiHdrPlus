@@ -143,6 +143,11 @@ class MainActivity : ComponentActivity() {
           AssistChip({ change(s.copy(vertical = true, short = hd, hevc = false, mbps = 10)) }, { Text("Instagram") })
           AssistChip({ change(s.copy(vertical = false, short = 0, hevc = false, mbps = 16)) }, { Text("YouTube") })
         }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          AssistChip({ savePreset(this@MainActivity, s); msg = "Preset tersimpan" }, { Text("Simpan preset saya") })
+          AssistChip({ loadPreset(this@MainActivity)?.let { change(it) } ?: run { msg = "Belum ada preset" } },
+            { Text("Pakai preset saya") })
+        }
         FilterChip(s.vertical, { change(s.copy(vertical = !s.vertical)) }, { Text("9:16 (potong tepi)") })
         }
         Glass {
@@ -189,6 +194,13 @@ class MainActivity : ComponentActivity() {
           window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }) { Text("Batal ($progress%)") }
       }
       Text(msg)
+      var report by remember { mutableStateOf<String?>(null) }
+      TextButton({ report = if (report == null) deviceReport(this@MainActivity) else null }) { Text("Info HP") }
+      report?.let { r -> Glass {
+        Text(r)
+        Button({ startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
+          .putExtra(Intent.EXTRA_TEXT, r), "Bagikan info")) }) { Text("Bagikan info") }
+      } }
       result?.let { u -> Button({
         startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("video/mp4")
           .putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Bagikan"))
