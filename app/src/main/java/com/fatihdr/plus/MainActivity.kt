@@ -149,20 +149,6 @@ class MainActivity : ComponentActivity() {
           FilterChip(s.keepHdr, { change(s.copy(keepHdr = !s.keepHdr)) }, { Text("Pertahankan HDR") })
           if (s.keepHdr) Text("Output H.265 HDR. Pengaturan warna, noise, dan ketajaman tidak diterapkan.")
         }
-        Text("Preset")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          val hd = if (i.short > 1080) 1080 else 0
-          for ((name, p) in listOf("TikTok" to s.copy(vertical = true, short = hd, hevc = false, mbps = 12),
-              "Instagram" to s.copy(vertical = true, short = hd, hevc = false, mbps = 10),
-              "YouTube" to s.copy(vertical = false, short = 0, hevc = false, mbps = 16)))
-            FilterChip(s == p, { change(p) }, { Text(if (s == p) "✓ $name" else name) })
-        }
-        Text("Aktif: ${if (s.vertical) "9:16" else "rasio asli"} • ${if (s.short == 0) "resolusi asli" else "${s.short}p"} • ${if (s.hevc) "H.265" else "H.264"} • ${s.mbps} Mbps")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          AssistChip({ savePreset(this@MainActivity, s); msg = "Preset tersimpan" }, { Text("Simpan preset saya") })
-          AssistChip({ loadPreset(this@MainActivity)?.let { change(it) } ?: run { msg = "Belum ada preset" } },
-            { Text("Pakai preset saya") })
-        }
         FilterChip(s.vertical, { change(s.copy(vertical = !s.vertical)) }, { Text("9:16 (potong tepi)") })
         }
         if (tab == 1) Glass {
@@ -212,6 +198,7 @@ class MainActivity : ComponentActivity() {
       }
       Text(msg)
       var report by remember { mutableStateOf<String?>(null) }
+      if (tab == 0) Home(s, info, { msg = it }) { s = it; showResult = false; effectOn = true }
       if (i == null && tab in 1..3) Text("Pilih video dulu di Beranda")
       if (tab == 4) TextButton({ report = if (report == null) deviceReport(this@MainActivity) else null }) { Text("Info HP") }
       if (tab == 4) report?.let { r -> Glass {
@@ -228,6 +215,42 @@ class MainActivity : ComponentActivity() {
         listOf("🏠" to "Beranda", "✨" to "Enhance", "🎨" to "Warna", "📤" to "Ekspor", "⚙️" to "Setelan")
           .forEachIndexed { n, (icon, name) -> NavigationBarItem(tab == n, { tab = n }, { Text(icon) }, label = { Text(name) }) }
       }
+    }
+  }
+
+  @Composable
+  fun Home(s: Settings, info: Info?, message: (String) -> Unit, change: (Settings) -> Unit) {
+    val hd = if ((info?.short ?: 0) > 1080) 1080 else 0
+    Glass {
+      Text("Preset platform", style = MaterialTheme.typography.titleMedium)
+      Choices(s, change, "TikTok" to s.copy(vertical = true, short = hd, hevc = false, mbps = 12),
+        "Instagram" to s.copy(vertical = true, short = hd, hevc = false, mbps = 10),
+        "YouTube" to s.copy(vertical = false, short = 0, hevc = false, mbps = 16))
+      Text("${if (s.vertical) "9:16" else "Rasio asli"} • ${if (s.short == 0) "resolusi asli" else "${s.short}p"} • ${if (s.hevc) "H.265" else "H.264"} • ${s.mbps} Mbps")
+      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        AssistChip({ savePreset(this@MainActivity, s); message("Preset tersimpan") }, { Text("Simpan preset saya") })
+        AssistChip({ loadPreset(this@MainActivity)?.let(change) ?: message("Belum ada preset") }, { Text("Pakai preset saya") })
+      }
+    }
+    val plain = s.copy(brightness = 0f, contrast = 0f, saturation = 0f, sharpen = 0f, denoise = 0f, temp = 0f,
+      tint = 0f, gamma = 0f, shadow = 0f, highlight = 0f, vibrance = 0f, deband = 0f)
+    Glass {
+      Text("Gaya warna", style = MaterialTheme.typography.titleMedium)
+      Choices(s, change, "Asli" to plain,
+        "Natural" to plain.copy(contrast = 0.03f, vibrance = 0.15f, sharpen = 0.07f),
+        "Cerah" to plain.copy(brightness = 0.006f, vibrance = 0.3f, shadow = 0.2f, highlight = -0.15f),
+        "Tajam" to plain.copy(contrast = 0.04f, sharpen = 0.18f, deband = 0.2f))
+    }
+    if (info == null) Glass {
+      Text("Cara pakai", style = MaterialTheme.typography.titleMedium)
+      Text("1. Pilih video\n2. Pilih preset dan gaya warna\n3. Buka Ekspor, lalu Proses & simpan")
+    }
+  }
+
+  @Composable
+  fun Choices(s: Settings, change: (Settings) -> Unit, vararg options: Pair<String, Settings>) {
+    Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
+      for ((name, p) in options) FilterChip(s == p, { change(p) }, { Text(if (s == p) "✓ $name" else name) })
     }
   }
 
