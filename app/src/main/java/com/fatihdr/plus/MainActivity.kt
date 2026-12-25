@@ -164,6 +164,7 @@ class MainActivity : ComponentActivity() {
         Adjust("Saturasi", s.saturation, 40f, true) { change(s.copy(saturation = it)) }
         Adjust("Ketajaman", s.sharpen, 0.6f, false) { change(s.copy(sharpen = it)) }
         }
+        if (tab == 1) AiTest(src!!, i)
         if (tab == 2) Glass {
         Text("Color Studio")
         Adjust("Kurangi noise", s.denoise, 1f, false) { change(s.copy(denoise = it)) }

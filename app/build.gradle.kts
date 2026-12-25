@@ -3,7 +3,7 @@ plugins {
 }
 android {
   namespace = "com.fatihdr.plus"; compileSdk = 35
-  defaultConfig { applicationId = "com.fatihdr.plus"; minSdk = 26; targetSdk = 35; versionCode = 11; versionName = "0.11" }
+  defaultConfig { applicationId = "com.fatihdr.plus"; minSdk = 26; targetSdk = 35; versionCode = 12; versionName = "0.12" }
   signingConfigs {
     create("release") {
       System.getenv("KEYSTORE_FILE")?.let {
@@ -22,5 +22,6 @@ dependencies {
   implementation(platform("androidx.compose:compose-bom:2024.12.01"))
   implementation("androidx.compose.material3:material3")
   implementation("androidx.activity:activity-compose:1.9.3")
+  implementation("org.tensorflow:tensorflow-lite:2.16.1")
   for (m in listOf("transformer","effect","common","exoplayer","ui")) implementation("androidx.media3:media3-$m:1.5.1")
 }

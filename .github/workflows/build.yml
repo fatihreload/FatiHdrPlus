@@ -11,6 +11,10 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: 8.10.2 }
+      - name: Unduh model AI
+        run: |
+          mkdir -p app/src/main/assets
+          curl -fL -o app/src/main/assets/esrgan.tflite https://storage.googleapis.com/download.tensorflow.org/models/tflite/esrgan/ESRGAN.tflite
       - name: Siapkan kunci
         env:
           KEY: ${{ secrets.KEYSTORE_BASE64 }}
