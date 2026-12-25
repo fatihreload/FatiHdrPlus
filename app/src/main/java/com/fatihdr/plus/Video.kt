@@ -38,7 +38,7 @@ fun readInfo(c: Context, uri: Uri): Info {
 data class Settings(val brightness: Float = 0f, val contrast: Float = 0f, val saturation: Float = 0f,
   val short: Int = 0, val hevc: Boolean = false, val mbps: Int = 12, val sharpen: Float = 0f, val vertical: Boolean = false,
   val denoise: Float = 0f, val temp: Float = 0f, val tint: Float = 0f, val gamma: Float = 0f,
-  val shadow: Float = 0f, val highlight: Float = 0f, val vibrance: Float = 0f, val split: Float = 0f, val fps: Int = 0)
+  val shadow: Float = 0f, val highlight: Float = 0f, val vibrance: Float = 0f, val split: Float = 0f, val fps: Int = 0, val keepHdr: Boolean = false)
 
 @OptIn(UnstableApi::class)
 fun effects(info: Info, s: Settings, live: (() -> Settings)? = null): List<Effect> {
@@ -50,7 +50,8 @@ fun effects(info: Info, s: Settings, live: (() -> Settings)? = null): List<Effec
     if (w * 16 > h * 9) w = h * 9 / 16 else h = w * 16 / 9
   }
   if (s.short > 0 && s.short != minOf(w, h) && (live == null || s.short < minOf(w, h))) fx += Presentation.createForHeight(s.short * h / minOf(w, h) / 2 * 2)
-  val plain = Settings(short = s.short, vertical = s.vertical, hevc = s.hevc, mbps = s.mbps, fps = s.fps)
+  val plain = Settings(short = s.short, vertical = s.vertical, hevc = s.hevc, mbps = s.mbps, fps = s.fps, keepHdr = s.keepHdr)
+  if (info.hdr && s.keepHdr) return fx
   if (live != null) fx += Enhance(live) else if (s != plain) fx += Enhance { s }
   return fx
 }
@@ -61,7 +62,7 @@ fun export(c: Context, uri: Uri, info: Info, s: Settings, out: File, done: (Stri
   val enc = DefaultEncoderFactory.Builder(c)
     .setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(s.mbps * 1_000_000).build()).build()
   val t = Transformer.Builder(c).setEncoderFactory(enc)
-    .setVideoMimeType(if (s.hevc) MimeTypes.VIDEO_H265 else MimeTypes.VIDEO_H264)
+    .setVideoMimeType(if (s.hevc || (info.hdr && s.keepHdr)) MimeTypes.VIDEO_H265 else MimeTypes.VIDEO_H264)
     .setAudioMimeType(MimeTypes.AUDIO_AAC)
     .addListener(object : Transformer.Listener {
       override fun onCompleted(composition: Composition, exportResult: ExportResult) = done(null)
@@ -70,7 +71,7 @@ fun export(c: Context, uri: Uri, info: Info, s: Settings, out: File, done: (Stri
     }).build()
   val item = EditedMediaItem.Builder(MediaItem.fromUri(uri)).setEffects(Effects(emptyList(), fx)).build()
   val comp = Composition.Builder(listOf(EditedMediaItemSequence(listOf(item))))
-  if (info.hdr) comp.setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL)
+  if (info.hdr && !s.keepHdr) comp.setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL)
   t.start(comp.build(), out.absolutePath)
   return t
 }

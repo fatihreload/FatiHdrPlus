@@ -92,7 +92,7 @@ class MainActivity : ComponentActivity() {
                 .onSuccess {
                   if (n + 1 < queue.size) start(n + 1, settings)
                   else { result = it; showResult = true; msg = "${queue.size} video tersimpan di galeri" +
-                    (runCatching { readInfo(this@MainActivity, it) }.getOrNull()?.let { r -> " • hasil terakhir ${r.w}×${r.h}" } ?: "") }
+                    (runCatching { readInfo(this@MainActivity, it) }.getOrNull()?.let { r -> " • hasil terakhir ${r.w}×${r.h} ${if (r.hdr) "HDR" else "SDR"}" } ?: "") }
                 }
                 .onFailure { msg = "Gagal menyimpan: ${it.message}" }
             }
@@ -135,6 +135,10 @@ class MainActivity : ComponentActivity() {
         if (!showResult && effectOn && !i.hdr) {
           Text("Bandingkan (kiri asli): ${(split * 100).roundToInt()}%")
           GlassSlider(split, 0f..1f) { split = it }
+        }
+        if (i.hdr) {
+          FilterChip(s.keepHdr, { change(s.copy(keepHdr = !s.keepHdr)) }, { Text("Pertahankan HDR") })
+          if (s.keepHdr) Text("Output H.265 HDR. Pengaturan warna, noise, dan ketajaman tidak diterapkan.")
         }
         Text("Preset")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
