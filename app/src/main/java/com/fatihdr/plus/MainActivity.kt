@@ -14,6 +14,7 @@ import androidx.media3.ui.PlayerView
 import kotlin.math.roundToInt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
@@ -67,31 +68,38 @@ class MainActivity : ComponentActivity() {
     val scope = rememberCoroutineScope()
     val busy = job != null || msg == "Menyimpan…"
 
-    val pick = rememberLauncherForActivityResult(PickVisualMedia()) { u ->
-      if (u != null) runCatching { readInfo(this, u) }
-        .onSuccess { src = u; info = it; result = null; showResult = false; msg = "" }
-        .onFailure { msg = "Video tidak bisa dibaca" }
+    var queue by remember { mutableStateOf(listOf<Uri>()) }
+    fun load(u: Uri): Info? = runCatching { readInfo(this, u) }
+      .onSuccess { src = u; info = it; result = null; showResult = false; msg = "" }
+      .onFailure { msg = "Video tidak bisa dibaca" }.getOrNull()
+    val pick = rememberLauncherForActivityResult(PickMultipleVisualMedia()) { list ->
+      if (list.isNotEmpty()) { queue = list; load(list[0]) }
     }
-    fun start() {
+    fun start(n: Int, settings: Settings) {
+      val u = queue[n]
+      val current = load(u) ?: run { msg = "Video ${n + 1} tidak bisa dibaca, antrean berhenti"; return }
       val out = File(cacheDir, "out.mp4").also { it.delete() }
       window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-      progress = 0; msg = ""
+      progress = 0; msg = "Video ${n + 1} dari ${queue.size}"
       runCatching {
-        job = export(this, src!!, info!!, s, out) { error ->
+        job = export(this, u, current, settings, out) { error ->
           job = null
           window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-          if (error != null) msg = "Gagal: $error" else {
+          if (error != null) msg = "Gagal di video ${n + 1}: $error" else {
             msg = "Menyimpan…"
             scope.launch {
               runCatching { withContext(Dispatchers.IO) { saveToGallery(this@MainActivity, out) } }
-                .onSuccess { result = it; showResult = true; msg = "Tersimpan di galeri" }
+                .onSuccess {
+                  if (n + 1 < queue.size) start(n + 1, settings)
+                  else { result = it; showResult = true; msg = "${queue.size} video tersimpan di galeri" }
+                }
                 .onFailure { msg = "Gagal menyimpan: ${it.message}" }
             }
           }
         }
       }.onFailure { msg = "Gagal: ${it.message}" }
     }
-    val permission = rememberLauncherForActivityResult(RequestPermission()) { if (it) start() else msg = "Izin ditolak" }
+    val permission = rememberLauncherForActivityResult(RequestPermission()) { if (it) start(0, s) else msg = "Izin ditolak" }
     DisposableEffect(Unit) { onDispose { job?.cancel() } }
     LaunchedEffect(job) {
       val p = ProgressHolder()
@@ -119,6 +127,9 @@ class MainActivity : ComponentActivity() {
       }
       Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 16.dp), Arrangement.spacedBy(10.dp)) {
       Button({ pick.launch(PickVisualMediaRequest(PickVisualMedia.VideoOnly)) }, enabled = !busy) { Text("Pilih video") }
+      if (queue.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) {
+        queue.forEachIndexed { n, u -> FilterChip(src == u, { load(u) }, { Text("Video ${n + 1}") }, enabled = !busy) }
+      }
       if (i != null) {
         if (i.hdr) Text("Pratinjau efek belum tersedia untuk video HDR")
         Text("${i.w}×${i.h} • ${i.fps ?: "?"} FPS • ${i.kbps} kbps\n${i.codec} • ${if (i.hdr) "HDR → akan di-tone-map ke SDR" else "SDR"} • ${i.ms / 1000} dtk")
@@ -156,14 +167,19 @@ class MainActivity : ComponentActivity() {
           for (r in listOf(0, 720, 1080, 1440)) if (r == 0 || r < i.short)
             FilterChip(s.short == r, { change(s.copy(short = r)) }, { Text(if (r == 0) "Asli" else "${r}p") })
         }
+        Text("FPS (hanya bisa diturunkan, tidak terlihat di pratinjau)")
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+          for (f in listOf(0, 24, 30, 60)) if (f == 0 || f < (i.fps ?: 0))
+            FilterChip(s.fps == f, { change(s.copy(fps = f)) }, { Text(if (f == 0) "Asli" else "$f") })
+        }
         FilterChip(s.hevc, { change(s.copy(hevc = !s.hevc)) }, { Text(if (s.hevc) "H.265" else "H.264") })
         Text("Bitrate ${s.mbps} Mbps")
         GlassSlider(s.mbps.toFloat(), 4f..40f) { change(s.copy(mbps = it.toInt())) }
         Text("Perkiraan ukuran: ${i.ms * s.mbps / 8000} MB")
         }
         Button({
-          if (Build.VERSION.SDK_INT < 29) permission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE) else start()
-        }, Modifier.fillMaxWidth(), enabled = !busy) { Text("Proses & simpan") }
+          if (Build.VERSION.SDK_INT < 29) permission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE) else start(0, s)
+        }, Modifier.fillMaxWidth(), enabled = !busy) { Text(if (queue.size > 1) "Proses ${queue.size} video" else "Proses & simpan") }
       }
       if (job != null) {
         LinearProgressIndicator({ progress / 100f }, Modifier.fillMaxWidth())
