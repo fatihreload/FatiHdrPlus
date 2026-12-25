@@ -38,18 +38,18 @@ fun readInfo(c: Context, uri: Uri): Info {
 data class Settings(val brightness: Float = 0f, val contrast: Float = 0f, val saturation: Float = 0f,
   val short: Int = 0, val hevc: Boolean = false, val mbps: Int = 12, val sharpen: Float = 0f, val vertical: Boolean = false,
   val denoise: Float = 0f, val temp: Float = 0f, val tint: Float = 0f, val gamma: Float = 0f,
-  val shadow: Float = 0f, val highlight: Float = 0f, val vibrance: Float = 0f, val split: Float = 0f, val fps: Int = 0, val keepHdr: Boolean = false, val zoom: Float = 1f, val deband: Float = 0f)
+  val shadow: Float = 0f, val highlight: Float = 0f, val vibrance: Float = 0f, val split: Float = 0f, val fps: Int = 0, val keepHdr: Boolean = false, val zoom: Float = 1f, val deband: Float = 0f, val mask: Boolean = false)
 
 @OptIn(UnstableApi::class)
 fun effects(info: Info, s: Settings, live: (() -> Settings)? = null): List<Effect> {
   val fx = mutableListOf<Effect>()
   var w = info.w; var h = info.h
   if (live == null && s.fps > 0 && s.fps < (info.fps ?: 0)) fx += FrameDropEffect.createDefaultFrameDropEffect(s.fps.toFloat())
-  if (s.vertical) {
+  if (live == null && s.vertical) {
     fx += Presentation.createForAspectRatio(9f / 16f, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP)
     if (w * 16 > h * 9) w = h * 9 / 16 else h = w * 16 / 9
   }
-  if (s.short > 0 && s.short != minOf(w, h) && (live == null || s.short < minOf(w, h))) fx += Presentation.createForHeight(s.short * h / minOf(w, h) / 2 * 2)
+  if (live == null && s.short > 0 && s.short != minOf(w, h)) fx += Presentation.createForHeight(s.short * h / minOf(w, h) / 2 * 2)
   val plain = Settings(short = s.short, vertical = s.vertical, hevc = s.hevc, mbps = s.mbps, fps = s.fps, keepHdr = s.keepHdr, zoom = s.zoom)
   if (info.hdr && s.keepHdr) return fx
   if (live != null) fx += Enhance(live) else if (s != plain) fx += Enhance { s }

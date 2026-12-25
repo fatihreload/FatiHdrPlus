@@ -3,7 +3,7 @@ plugins {
 }
 android {
   namespace = "com.fatihdr.plus"; compileSdk = 35
-  defaultConfig { applicationId = "com.fatihdr.plus"; minSdk = 26; targetSdk = 35; versionCode = 14; versionName = "0.14" }
+  defaultConfig { applicationId = "com.fatihdr.plus"; minSdk = 26; targetSdk = 35; versionCode = 15; versionName = "0.15" }
   signingConfigs {
     create("release") {
       System.getenv("KEYSTORE_FILE")?.let {

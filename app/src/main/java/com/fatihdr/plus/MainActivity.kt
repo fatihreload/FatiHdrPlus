@@ -258,8 +258,8 @@ class MainActivity : ComponentActivity() {
   fun Preview(uri: Uri, info: Info, s: Settings, busy: Boolean) {
     val live = remember(uri) { Live() }
     val latest = rememberUpdatedState(s)
-    val player = remember(uri, s.vertical, s.short) {
-      live.s = s
+    val player = remember(uri) {
+      live.s = s.copy(mask = s.vertical)
       val old = live.player
       ExoPlayer.Builder(this).build().apply {
         if (!info.hdr) setVideoEffects(effects(info, s) { live.s })
@@ -277,7 +277,7 @@ class MainActivity : ComponentActivity() {
     }
     LaunchedEffect(player) {
       snapshotFlow { latest.value }.conflate().collect {
-        live.s = it
+        live.s = it.copy(mask = it.vertical)
         if (!player.playWhenReady && player.playbackState == Player.STATE_READY) {
           player.volume = 0f
           player.play()

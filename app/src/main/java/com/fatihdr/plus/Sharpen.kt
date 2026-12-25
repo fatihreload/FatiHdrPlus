@@ -20,6 +20,7 @@ uniform sampler2D uTex;
 uniform vec2 uStep;
 uniform float uAmount, uDenoise, uTemp, uTint, uGamma, uShadow, uHigh, uVib;
 uniform float uZoom, uDeband;
+uniform vec2 uKeep;
 uniform float uBright, uContrast, uSat, uSplit;
 varying vec2 vUv;
 void main() {
@@ -60,6 +61,7 @@ void main() {
   gl_FragColor = vec4(clamp(rgb, 0.0, 1.0), c.a);
   if (vUv.x < uSplit) gl_FragColor = c;
   if (uSplit > 0.0 && abs(vUv.x - uSplit) < uStep.x * 2.0) gl_FragColor = vec4(1.0);
+  if (abs(vUv.x - 0.5) > uKeep.x * 0.5 || abs(vUv.y - 0.5) > uKeep.y * 0.5) gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
 }
 """
 
@@ -84,6 +86,9 @@ class Enhance(private val get: () -> Settings) : GlEffect {
               "uTint" to s.tint, "uGamma" to s.gamma, "uShadow" to s.shadow, "uHigh" to s.highlight, "uVib" to s.vibrance,
               "uBright" to s.brightness, "uContrast" to s.contrast, "uSat" to s.saturation / 100f, "uSplit" to s.split, "uZoom" to s.zoom, "uDeband" to s.deband))
             program.setFloatUniform(name, value)
+          val ratio = step[1] / step[0] / (9f / 16f)
+          program.setFloatsUniform("uKeep",
+            if (s.mask) floatArrayOf(minOf(1f, 1f / ratio), minOf(1f, ratio)) else floatArrayOf(1f, 1f))
           program.bindAttributesAndUniforms()
           GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
         } catch (e: GlUtil.GlException) { throw VideoFrameProcessingException(e, presentationTimeUs) }
