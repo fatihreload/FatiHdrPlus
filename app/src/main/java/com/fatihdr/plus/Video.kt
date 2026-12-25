@@ -49,7 +49,7 @@ fun effects(info: Info, s: Settings, live: (() -> Settings)? = null): List<Effec
     fx += Presentation.createForAspectRatio(9f / 16f, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP)
     if (w * 16 > h * 9) w = h * 9 / 16 else h = w * 16 / 9
   }
-  if (s.short in 1 until minOf(w, h)) fx += Presentation.createForHeight(s.short * h / minOf(w, h) / 2 * 2)
+  if (s.short > 0 && s.short != minOf(w, h) && (live == null || s.short < minOf(w, h))) fx += Presentation.createForHeight(s.short * h / minOf(w, h) / 2 * 2)
   val plain = Settings(short = s.short, vertical = s.vertical, hevc = s.hevc, mbps = s.mbps, fps = s.fps)
   if (live != null) fx += Enhance(live) else if (s != plain) fx += Enhance { s }
   return fx
@@ -84,4 +84,16 @@ fun saveToGallery(c: Context, f: File): Uri {
   val uri = c.contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, v)!!
   c.contentResolver.openOutputStream(uri)!!.use { o -> f.inputStream().use { it.copyTo(o) } }
   return uri
+}
+
+fun supports(info: Info, s: Settings, short: Int): Boolean {
+  var w = info.w; var h = info.h
+  if (s.vertical) { if (w * 16 > h * 9) w = h * 9 / 16 else h = w * 16 / 9 }
+  val outW = w * short / minOf(w, h) / 16 * 16
+  val outH = h * short / minOf(w, h) / 16 * 16
+  val mime = if (s.hevc) MimeTypes.VIDEO_H265 else MimeTypes.VIDEO_H264
+  return MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.any { c ->
+    c.isEncoder && c.supportedTypes.any { it.equals(mime, true) } &&
+      c.getCapabilitiesForType(mime).videoCapabilities.isSizeSupported(outW, outH)
+  }
 }

@@ -91,7 +91,8 @@ class MainActivity : ComponentActivity() {
               runCatching { withContext(Dispatchers.IO) { saveToGallery(this@MainActivity, out) } }
                 .onSuccess {
                   if (n + 1 < queue.size) start(n + 1, settings)
-                  else { result = it; showResult = true; msg = "${queue.size} video tersimpan di galeri" }
+                  else { result = it; showResult = true; msg = "${queue.size} video tersimpan di galeri" +
+                    (runCatching { readInfo(this@MainActivity, it) }.getOrNull()?.let { r -> " • hasil terakhir ${r.w}×${r.h}" } ?: "") }
                 }
                 .onFailure { msg = "Gagal menyimpan: ${it.message}" }
             }
@@ -163,9 +164,10 @@ class MainActivity : ComponentActivity() {
         }
         Glass {
         Text("Resolusi")
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-          for (r in listOf(0, 720, 1080, 1440)) if (r == 0 || r < i.short)
-            FilterChip(s.short == r, { change(s.copy(short = r)) }, { Text(if (r == 0) "Asli" else "${r}p") })
+        Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(4.dp)) {
+          for (r in listOf(0, 720, 1080, 1440, 2160)) if (r == 0 || (r != i.short && supports(i, s, r)))
+            FilterChip(s.short == r, { change(s.copy(short = r, mbps = maxOf(s.mbps, if (r >= 2160) 40 else if (r >= 1440) 24 else 0))) },
+              { Text(if (r == 0) "Asli" else if (r > i.short) "${r}p ↑" else "${r}p") })
         }
         Text("FPS (hanya bisa diturunkan, tidak terlihat di pratinjau)")
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
