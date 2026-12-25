@@ -89,6 +89,8 @@ class Enhance(private val get: () -> Settings) : GlEffect {
           val ratio = step[1] / step[0] / (9f / 16f)
           program.setFloatsUniform("uKeep",
             if (s.mask) floatArrayOf(minOf(1f, 1f / ratio), minOf(1f, ratio)) else floatArrayOf(1f, 1f))
+          if (s.mask && s.split > 0f)
+            program.setFloatUniform("uSplit", 0.5f + (s.split - 0.5f) * minOf(1f, 1f / ratio))
           program.bindAttributesAndUniforms()
           GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
         } catch (e: GlUtil.GlException) { throw VideoFrameProcessingException(e, presentationTimeUs) }

@@ -18,6 +18,10 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.Alignment
+import android.view.LayoutInflater
+import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.activity.ComponentActivity
@@ -117,7 +121,7 @@ class MainActivity : ComponentActivity() {
       val i = info
       if (i != null) Glass {
         val shown = if (showResult) result!! else src!!
-        Preview(shown, i, if (showResult) Settings() else if (!effectOn) Settings(vertical = s.vertical, short = s.short) else s.copy(split = split, zoom = zoom), busy)
+        Preview(shown, i, if (showResult) Settings(vertical = s.vertical) else if (!effectOn) Settings(vertical = s.vertical, short = s.short) else s.copy(split = split, zoom = zoom), busy)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           FilterChip(!showResult && !effectOn, { showResult = false; effectOn = false }, { Text("Asli") })
           FilterChip(!showResult && effectOn, { showResult = false; effectOn = true }, { Text("Pratinjau") })
@@ -288,9 +292,42 @@ class MainActivity : ComponentActivity() {
       }
     }
     LaunchedEffect(player, busy) { if (busy) player.pause() }
-    key(player) {
-      AndroidView({ PlayerView(it).apply { this.player = player } },
-        Modifier.fillMaxWidth().height((LocalConfiguration.current.screenHeightDp * 0.27f).dp))
+    val height = (LocalConfiguration.current.screenHeightDp * if (s.vertical || info.h > info.w) 0.34f else 0.26f).dp
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+      key(player) {
+        AndroidView(
+          { (LayoutInflater.from(it).inflate(R.layout.player, null) as PlayerView).apply { this.player = player } },
+          (if (s.vertical) Modifier.width(height * 9f / 16f) else Modifier.fillMaxWidth()).height(height).clipToBounds(),
+          update = { it.resizeMode = if (s.vertical) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT })
+      }
+    }
+    var position by remember(player) { mutableFloatStateOf(0f) }
+    var duration by remember(player) { mutableFloatStateOf(1f) }
+    var playing by remember(player) { mutableStateOf(true) }
+    var seeking by remember(player) { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(player) {
+      while (true) {
+        if (!seeking) position = player.currentPosition.toFloat()
+        duration = player.duration.coerceAtLeast(1L).toFloat()
+        playing = player.playWhenReady
+        delay(200)
+      }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+      TextButton({ player.playWhenReady = !player.playWhenReady; playing = player.playWhenReady }, enabled = !busy) {
+        Text(if (playing) "⏸" else "▶", style = MaterialTheme.typography.headlineSmall)
+      }
+      Slider(position.coerceIn(0f, duration), { seeking = true; position = it }, Modifier.weight(1f), enabled = !busy,
+        valueRange = 0f..duration,
+        onValueChangeFinished = {
+          player.seekTo(position.toLong())
+          seeking = false
+          if (!player.playWhenReady) scope.launch {
+            player.volume = 0f; player.play(); delay(150); player.pause(); player.volume = 1f
+          }
+        })
+      Text(" ${(position / 1000).toInt()}/${(duration / 1000).toInt()} dtk")
     }
   }
 }
