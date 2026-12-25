@@ -62,6 +62,8 @@ class MainActivity : ComponentActivity() {
     var progress by remember { mutableIntStateOf(0) }
     var result by remember { mutableStateOf<Uri?>(null) }
     var showResult by remember { mutableStateOf(false) }
+    var tab by remember { mutableIntStateOf(0) }
+    var zoom by remember { mutableFloatStateOf(1f) }
     var split by remember { mutableFloatStateOf(0f) }
     var effectOn by remember { mutableStateOf(true) }
     var msg by remember { mutableStateOf("") }
@@ -115,7 +117,7 @@ class MainActivity : ComponentActivity() {
       val i = info
       if (i != null) Glass {
         val shown = if (showResult) result!! else src!!
-        Preview(shown, i, if (showResult) Settings() else if (!effectOn) Settings(vertical = s.vertical, short = s.short) else s.copy(split = split), busy)
+        Preview(shown, i, if (showResult) Settings() else if (!effectOn) Settings(vertical = s.vertical, short = s.short) else s.copy(split = split, zoom = zoom), busy)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           FilterChip(!showResult && !effectOn, { showResult = false; effectOn = false }, { Text("Asli") })
           FilterChip(!showResult && effectOn, { showResult = false; effectOn = true }, { Text("Pratinjau") })
@@ -123,18 +125,20 @@ class MainActivity : ComponentActivity() {
         }
       }
       Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 16.dp), Arrangement.spacedBy(10.dp)) {
-      Button({ pick.launch(PickVisualMediaRequest(PickVisualMedia.VideoOnly)) }, enabled = !busy) { Text("Pilih video") }
+      if (tab == 0) Button({ pick.launch(PickVisualMediaRequest(PickVisualMedia.VideoOnly)) }, enabled = !busy) { Text("Pilih video") }
       if (queue.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) {
         queue.forEachIndexed { n, u -> FilterChip(src == u, { load(u) }, { Text("Video ${n + 1}") }, enabled = !busy) }
       }
       if (i != null) {
         if (i.hdr) Text("Pratinjau efek belum tersedia untuk video HDR")
-        Text("${i.w}×${i.h} • ${i.fps ?: "?"} FPS • ${i.kbps} kbps\n${i.codec} • ${if (i.hdr) "HDR → akan di-tone-map ke SDR" else "SDR"} • ${i.ms / 1000} dtk")
+        if (tab == 0) Text("${i.w}×${i.h} • ${i.fps ?: "?"} FPS • ${i.kbps} kbps\n${i.codec} • ${if (i.hdr) "HDR → akan di-tone-map ke SDR" else "SDR"} • ${i.ms / 1000} dtk")
         fun change(n: Settings) { s = n; showResult = false; effectOn = true }
-        Glass {
+        if (tab == 1) Glass {
         if (!showResult && effectOn && !i.hdr) {
           Text("Bandingkan (kiri asli): ${(split * 100).roundToInt()}%")
           GlassSlider(split, 0f..1f) { split = it }
+          Text("Zoom pratinjau: ${(zoom * 100).roundToInt()}%")
+          GlassSlider(zoom, 1f..4f) { zoom = it }
         }
         if (i.hdr) {
           FilterChip(s.keepHdr, { change(s.copy(keepHdr = !s.keepHdr)) }, { Text("Pertahankan HDR") })
@@ -154,13 +158,13 @@ class MainActivity : ComponentActivity() {
         }
         FilterChip(s.vertical, { change(s.copy(vertical = !s.vertical)) }, { Text("9:16 (potong tepi)") })
         }
-        Glass {
+        if (tab == 1) Glass {
         Adjust("Kecerahan", s.brightness, 0.3f, true) { change(s.copy(brightness = it)) }
         Adjust("Kontras", s.contrast, 0.5f, true) { change(s.copy(contrast = it)) }
         Adjust("Saturasi", s.saturation, 40f, true) { change(s.copy(saturation = it)) }
         Adjust("Ketajaman", s.sharpen, 0.6f, false) { change(s.copy(sharpen = it)) }
         }
-        Glass {
+        if (tab == 2) Glass {
         Text("Color Studio")
         Adjust("Kurangi noise", s.denoise, 1f, false) { change(s.copy(denoise = it)) }
         Adjust("Shadow", s.shadow, 1f, true) { change(s.copy(shadow = it)) }
@@ -171,7 +175,7 @@ class MainActivity : ComponentActivity() {
         Adjust("Tint", s.tint, 1f, true) { change(s.copy(tint = it)) }
         TextButton({ change(Settings()) }) { Text("Reset semua") }
         }
-        Glass {
+        if (tab == 3) Glass {
         Text("Resolusi")
         Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(4.dp)) {
           for (r in listOf(0, 720, 1080, 1440, 2160)) if (r == 0 || (r != i.short && supports(i, s, r)))
@@ -179,8 +183,8 @@ class MainActivity : ComponentActivity() {
               { Text(if (r == 0) "Asli" else if (r > i.short) "${r}p ↑" else "${r}p") })
         }
         Text("FPS (hanya bisa diturunkan, tidak terlihat di pratinjau)")
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-          for (f in listOf(0, 24, 30, 60)) if (f == 0 || f < (i.fps ?: 0))
+        Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(4.dp)) {
+          for (f in listOf(0, 24, 30, 60, 90, 120)) if (f == 0 || f < (i.fps ?: 0))
             FilterChip(s.fps == f, { change(s.copy(fps = f)) }, { Text(if (f == 0) "Asli" else "$f") })
         }
         FilterChip(s.hevc, { change(s.copy(hevc = !s.hevc)) }, { Text(if (s.hevc) "H.265" else "H.264") })
@@ -188,7 +192,7 @@ class MainActivity : ComponentActivity() {
         GlassSlider(s.mbps.toFloat(), 4f..40f) { change(s.copy(mbps = it.toInt())) }
         Text("Perkiraan ukuran: ${i.ms * s.mbps / 8000} MB")
         }
-        Button({
+        if (tab == 3) Button({
           if (Build.VERSION.SDK_INT < 29) permission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE) else start(0, s)
         }, Modifier.fillMaxWidth(), enabled = !busy) { Text(if (queue.size > 1) "Proses ${queue.size} video" else "Proses & simpan") }
       }
@@ -199,8 +203,9 @@ class MainActivity : ComponentActivity() {
       }
       Text(msg)
       var report by remember { mutableStateOf<String?>(null) }
-      TextButton({ report = if (report == null) deviceReport(this@MainActivity) else null }) { Text("Info HP") }
-      report?.let { r -> Glass {
+      if (i == null && tab in 1..3) Text("Pilih video dulu di Beranda")
+      if (tab == 4) TextButton({ report = if (report == null) deviceReport(this@MainActivity) else null }) { Text("Info HP") }
+      if (tab == 4) report?.let { r -> Glass {
         Text(r)
         Button({ startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
           .putExtra(Intent.EXTRA_TEXT, r), "Bagikan info")) }) { Text("Bagikan info") }
@@ -210,6 +215,10 @@ class MainActivity : ComponentActivity() {
           .putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Bagikan"))
       }) { Text("Bagikan") } }
     }
+      NavigationBar(containerColor = Color(0x22FFFFFF)) {
+        listOf("🏠" to "Beranda", "✨" to "Enhance", "🎨" to "Warna", "📤" to "Ekspor", "⚙️" to "Setelan")
+          .forEachIndexed { n, (icon, name) -> NavigationBarItem(tab == n, { tab = n }, { Text(icon) }, label = { Text(name) }) }
+      }
     }
   }
 

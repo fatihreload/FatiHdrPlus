@@ -19,14 +19,16 @@ precision mediump float;
 uniform sampler2D uTex;
 uniform vec2 uStep;
 uniform float uAmount, uDenoise, uTemp, uTint, uGamma, uShadow, uHigh, uVib;
+uniform float uZoom;
 uniform float uBright, uContrast, uSat, uSplit;
 varying vec2 vUv;
 void main() {
-  vec4 c = texture2D(uTex, vUv);
+  vec2 uv = (vUv - 0.5) / uZoom + 0.5;
+  vec4 c = texture2D(uTex, uv);
   vec3 n = vec3(0.0); vec3 sum = c.rgb; float total = 1.0;
   for (int i = 0; i < 4; i++) {
     vec2 o = i == 0 ? vec2(1.0, 0.0) : i == 1 ? vec2(-1.0, 0.0) : i == 2 ? vec2(0.0, 1.0) : vec2(0.0, -1.0);
-    vec3 p = texture2D(uTex, vUv + o * uStep).rgb;
+    vec3 p = texture2D(uTex, uv + o * uStep).rgb;
     float w = max(0.0, 1.0 - distance(p, c.rgb) * 6.0);
     n += p; sum += p * w; total += w;
   }
@@ -67,7 +69,7 @@ class Enhance(private val get: () -> Settings) : GlEffect {
           val s = get()
           for ((name, value) in listOf("uAmount" to s.sharpen, "uDenoise" to s.denoise, "uTemp" to s.temp,
               "uTint" to s.tint, "uGamma" to s.gamma, "uShadow" to s.shadow, "uHigh" to s.highlight, "uVib" to s.vibrance,
-              "uBright" to s.brightness, "uContrast" to s.contrast, "uSat" to s.saturation / 100f, "uSplit" to s.split))
+              "uBright" to s.brightness, "uContrast" to s.contrast, "uSat" to s.saturation / 100f, "uSplit" to s.split, "uZoom" to s.zoom))
             program.setFloatUniform(name, value)
           program.bindAttributesAndUniforms()
           GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
