@@ -283,12 +283,10 @@ class MainActivity : ComponentActivity() {
     LaunchedEffect(player) {
       snapshotFlow { latest.value }.conflate().collect {
         live.s = it.copy(mask = it.vertical)
-        if (!player.playWhenReady && player.playbackState == Player.STATE_READY) {
-          player.volume = 0f
-          player.play()
-          delay(150)
-          player.pause()
-          player.volume = 1f
+        if (!player.playWhenReady) {
+          // Gambar ulang frame yang sama, posisi tidak maju
+          player.seekTo(player.currentPosition)
+          delay(120)
         }
       }
     }
@@ -313,7 +311,6 @@ class MainActivity : ComponentActivity() {
     var duration by remember(player) { mutableFloatStateOf(1f) }
     var playing by remember(player) { mutableStateOf(true) }
     var seeking by remember(player) { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
     LaunchedEffect(player) {
       while (true) {
         if (!seeking) position = player.currentPosition.toFloat()
@@ -331,9 +328,6 @@ class MainActivity : ComponentActivity() {
         onValueChangeFinished = {
           player.seekTo(position.toLong())
           seeking = false
-          if (!player.playWhenReady) scope.launch {
-            player.volume = 0f; player.play(); delay(150); player.pause(); player.volume = 1f
-          }
         })
       Text(" ${(position / 1000).toInt()}/${(duration / 1000).toInt()} dtk")
     }
