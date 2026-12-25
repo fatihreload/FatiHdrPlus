@@ -46,6 +46,11 @@ import java.io.File
 class MainActivity : ComponentActivity() {
   override fun onCreate(b: Bundle?) {
     super.onCreate(b)
+    val previous = Thread.getDefaultUncaughtExceptionHandler()
+    Thread.setDefaultUncaughtExceptionHandler { thread, e ->
+      getSharedPreferences("fatihdr", 0).edit().putString("crash", e.stackTraceToString().take(1500)).commit()
+      previous?.uncaughtException(thread, e)
+    }
     setContent {
       MaterialTheme(darkColorScheme(primary = Color(0xFF0A84FF), onPrimary = Color.White, secondaryContainer = Color(0x55FFFFFF), tertiary = Color(0xFFFFD60A))) {
         Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF0B1B4A), Color(0xFF45217A), Color(0xFF075A6B))))) {
@@ -84,6 +89,9 @@ class MainActivity : ComponentActivity() {
       val u = queue[n]
       val current = load(u) ?: run { msg = "Video ${n + 1} tidak bisa dibaca, antrean berhenti"; return }
       val out = File(cacheDir, "out.mp4").also { it.delete() }
+      val needMb = current.ms * settings.mbps / 8000 * 2 + 300
+      val freeMb = cacheDir.usableSpace / 1_000_000
+      if (freeMb < needMb) { msg = "Ruang kurang: butuh sekitar $needMb MB, tersedia $freeMb MB"; return }
       window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
       progress = 0; msg = "Video ${n + 1} dari ${queue.size}"
       runCatching {
@@ -127,7 +135,8 @@ class MainActivity : ComponentActivity() {
       val i = info
       if (i != null) Glass {
         val shown = if (showResult) result!! else src!!
-        Preview(shown, i, if (showResult) Settings(vertical = s.vertical) else if (!effectOn) Settings(vertical = s.vertical, short = s.short) else s.copy(split = split, zoom = zoom), busy)
+        if (busy) Text("Pratinjau dimatikan selama ekspor agar memori lega")
+        else Preview(shown, i, if (showResult) Settings(vertical = s.vertical) else if (!effectOn) Settings(vertical = s.vertical, short = s.short) else s.copy(split = split, zoom = zoom), busy)
       }
       Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 16.dp), Arrangement.spacedBy(10.dp)) {
       if (tab == 0) Button({ pick.launch(PickVisualMediaRequest(PickVisualMedia.VideoOnly)) }, enabled = !busy) { Text("Pilih video") }

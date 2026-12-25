@@ -18,7 +18,7 @@ fun deviceReport(c: Context): String {
   val chip = if (Build.VERSION.SDK_INT >= 31) "${Build.SOC_MANUFACTURER} ${Build.SOC_MODEL}" else Build.HARDWARE
   return "HP: ${Build.MANUFACTURER} ${Build.MODEL}\nAndroid: ${Build.VERSION.RELEASE}\nChipset: $chip\n" +
     "RAM: ${mem.totalMem / 1_000_000_000} GB\nEncoder 4K H.264: ${uhd("video/avc")}\n" +
-    "Encoder 4K H.265: ${uhd("video/hevc")}\nEncoder HDR10: ${yes(hdr)}"
+    "Encoder 4K H.265: ${uhd("video/hevc")}\nEncoder HDR10: ${yes(hdr)}" + crashReport(c)
 }
 
 fun savePreset(c: Context, s: Settings) {
@@ -33,3 +33,17 @@ fun loadPreset(c: Context): Settings? = runCatching {
   Settings(f(0), f(1), f(2), v[3].toInt(), v[4].toBoolean(), v[5].toInt(), f(6), v[7].toBoolean(),
     f(8), f(9), f(10), f(11), f(12), f(13), f(14), fps = v[15].toInt(), deband = v.getOrNull(16)?.toFloat() ?: 0f)
 }.getOrNull()
+
+private fun crashReport(c: Context): String {
+  var text = ""
+  if (Build.VERSION.SDK_INT >= 30) {
+    val am = c.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+    for (e in am.getHistoricalProcessExitReasons(null, 0, 3)) {
+      val why = when (e.reason) { 2 -> "dihentikan sinyal"; 3 -> "memori habis"; 4 -> "crash aplikasi"
+        5 -> "crash native"; 6 -> "tidak merespons"; else -> "kode ${e.reason}" }
+      text += "\nTertutup: $why ${e.description ?: ""}"
+    }
+  }
+  val crash = c.getSharedPreferences("fatihdr", 0).getString("crash", null)
+  return text + if (crash != null) "\n\n$crash" else ""
+}
